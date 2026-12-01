@@ -42,6 +42,9 @@ A method, a code film template and an evaluation flow, built while making two fi
 ## Sound rules
 - `mix.py` gives the voice a recorded feel: warmth, presence, de-esser, gentle compression, soft saturation, small-room early reflections (9–38 ms), and room tone at about -58 dBFS so it never drops to digital silence. Effects share the small room.
 - Effects duck about 9 dB under speech; whooshes are reversed (`~r`) to rise into a cut; hits are placed by onset. A radio line can be band-limited with `"radio"` in `cues.json`.
+- SFX generation (`tools/sfx.py`): Attempts ElevenLabs API first for realistic sound design; if network is disabled or API is unavailable, automatically falls back to offline procedural DSP (`sfx_offline.py`).
+- SFX gain brackets in `cues.json`: UI/clicks `-18` to `-22 dB`, dings/chimes `-20` to `-24 dB`, transitions `-14` to `-17 dB`, hits `-11` to `-13 dB`, hard ceiling `-10 dB`. Repeated effects get auto micro-pitch variation to prevent auditory fatigue.
+- Mandatory Visual Inspection: Before final encode, generate a contact sheet (1 frame per 5-10 s). Actively inspect for floating limbs, clipped text, jumpy camera, or frozen holds. Fix keyframes in `film.js` before encoding.
 - Effects only, no music, unless asked. -14 LUFS, true peak -1.5 dBFS.
 
 ## Files

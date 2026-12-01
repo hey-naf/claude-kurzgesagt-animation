@@ -50,6 +50,8 @@ Calibrate against the reference: at 60 fps the measured reference style itself s
 | Integrated loudness | -14 LUFS (±0.5) |
 | True peak | ≤ -1.5 dBFS |
 | Voice over effects, every spoken line | ≥ +6 dB (effects duck ~9 dB under speech) |
+| SFX gain ceiling & brackets | Max -10 dB; dings -20 to -24 dB; UI -18 to -22 dB |
+| SFX repetition & anti-fatigue | No identical SFX > 2x per 30s; pitch-shifted |
 | Room tone between words | about -58 dBFS: never digital silence |
 | Biggest effect | the loudest moment *between* words, never over them |
 
