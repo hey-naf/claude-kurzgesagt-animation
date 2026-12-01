@@ -72,17 +72,40 @@ tone = tone[:N]; tone[:int(.25 * SR)] *= np.linspace(0, 1, int(.25 * SR))[:, Non
 bus += tone
 
 # 3. sound effects: (file, anchor time, 'peak' or 'onset', gain dB)
-FX = [(f, (B[k] if isinstance(k, str) else k) + sh, mode, g) for f, k, sh, mode, g in CFG['cues']]
+# Safety limits: hard clamp max gain to -10 dB, protect against harsh transient spikes,
+# and apply subtle micro-pitch shift when sounds repeat to avoid robotic fatigue.
+FX = [(f, (B[k] if isinstance(k, str) else k) + sh, mode, min(float(g), -10.0)) for f, k, sh, mode, g in CFG['cues']]
 fxbus = np.zeros((N, 2), np.float32)
 vref = np.sqrt((voice ** 2).mean())
+seen_sfx_counts = {}
+
 for name, t, mode, g in FX:
     base, rev = name.split('~')[0], name.endswith('~r')   # ~r = reversed: a riser that peaks on the cut
-    clip = decode(f'{A}/sfx/{base}.mp3', 'areverse' if rev else None)
-    clip = clip / (np.sqrt((clip ** 2).mean()) + 1e-9) * vref * db(g)     # level relative to the voice's RMS
+    seen_sfx_counts[base] = seen_sfx_counts.get(base, 0) + 1
+    
+    # Micro-pitch shift for repeated sounds (±1.5 semitones) via asetrate
+    af_filters = []
+    if rev:
+        af_filters.append('areverse')
+    if seen_sfx_counts[base] > 1:
+        semitones = ((seen_sfx_counts[base] * 7) % 5 - 2) * 0.7  # varies between -1.4 and +1.4 semitones
+        pitch_ratio = 2.0 ** (semitones / 12.0)
+        af_filters.append(f'asetrate={SR}*{pitch_ratio:.4f},aresample={SR}')
+    
+    af_str = ','.join(af_filters) if af_filters else None
+    clip = decode(f'{A}/sfx/{base}.mp3', af_str)
+    
+    # Scale relative to voice RMS, then clamp peak so loud spikes never overpower voice
+    clip = clip / (np.sqrt((clip ** 2).mean()) + 1e-9) * vref * db(g)
+    peak_val = np.abs(clip).max()
+    voice_peak = np.abs(voice).max()
+    if peak_val > voice_peak * 0.9:
+        clip = clip * (voice_peak * 0.9 / peak_val)
+        
     clip[-int(.05 * SR):] *= np.linspace(1, 0, int(.05 * SR))[:, None]
     shift = peak_t(clip) if mode == 'peak' else onset_t(clip)
     put(fxbus, clip, t - shift)
-    print(f'{name:11s} {mode:5s} anchored {t:6.2f}s  starts {t - shift:6.2f}s  gain {g} dB')
+    print(f'{name:11s} {mode:5s} anchored {t:6.2f}s  starts {t - shift:6.2f}s  gain {g:.1f} dB')
 # the effects share the voice's room, lightly
 fx_room = fxbus.copy()
 for d_ms, a in ((9, .1), (17, .07), (26, .05)):
