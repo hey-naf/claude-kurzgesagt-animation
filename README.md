@@ -1,4 +1,4 @@
-# Kurzgesagt Claude Animation
+# Claude Kurzgesagt Animation
 
 A Claude Code skill for making Kurzgesagt-style animated explainers entirely in code: a measured style reference, a 60 fps canvas film template, ElevenLabs narration with a "real recording" feel, sound effects, and an evaluation flow (motion scan, per-cut camera measurement, voice-over-effects check, critic agents) that runs before anyone watches the film.
 
@@ -6,7 +6,7 @@ Not affiliated with Kurzgesagt. No Kurzgesagt artwork, characters, footage or au
 
 ## Install
 ```bash
-git clone https://github.com/hey-naf/kurzgesagt-claude-animation ~/.claude/skills/kurzgesagt-claude-animation
+git clone https://github.com/hey-naf/claude-kurzgesagt-animation ~/.claude/skills/claude-kurzgesagt-animation
 ```
 Then ask Claude Code for a Kurzgesagt-style video. Start reading at `SKILL.md`, then `EVAL.md`.
 
