@@ -40,6 +40,9 @@ OFF = float(re.search(r'VOICE_OFFSET\s*=\s*([\d.]+)', _bj).group(1))
 DUR = (int(re.search(r'window\.LAST = (\d+)', _bj).group(1)) + 1) / 60
 N = int(SR * DUR)
 
+# extract scene cut timestamps so SFX can be cleanly bounded to their scene
+cuts = sorted([float(v) for k, v in B.items() if k.startswith('cut')])
+
 # 1. voice: warmth, presence, de-ess, gentle compression, soft saturation, small-room early reflections
 voice_chain = ('highpass=f=75,equalizer=f=170:t=q:w=1.1:g=2.2,equalizer=f=3400:t=q:w=1.2:g=1.2,'
                'deesser=i=0.35,acompressor=threshold=-21dB:ratio=2.4:attack=6:release=110:makeup=2,'
@@ -102,10 +105,27 @@ for name, t, mode, g in FX:
     if peak_val > voice_peak * 0.9:
         clip = clip * (voice_peak * 0.9 / peak_val)
         
-    clip[-int(.05 * SR):] *= np.linspace(1, 0, int(.05 * SR))[:, None]
     shift = peak_t(clip) if mode == 'peak' else onset_t(clip)
-    put(fxbus, clip, t - shift)
-    print(f'{name:11s} {mode:5s} anchored {t:6.2f}s  starts {t - shift:6.2f}s  gain {g:.1f} dB')
+    start_pos = t - shift
+    
+    # Boundary cleanup: Diegetic scene SFX must not bleed into the next scene across a hard cut.
+    # If a cut occurs while the sound is still playing, fade it out cleanly right at the cut.
+    # (Transitions/risers like whoosh_in~r that are explicitly anchored to the cut are allowed).
+    if not (rev or 'whoosh' in base or 'transition' in base or mode == 'peak'):
+        # Find next cut that occurs after this sound starts
+        next_cuts = [c for c in cuts if c > start_pos + 0.05]
+        if next_cuts:
+            next_cut = next_cuts[0]
+            cut_sample = int(round((next_cut - start_pos) * SR))
+            if 0 < cut_sample < len(clip):
+                clip = clip[:cut_sample].copy()
+                fade_n = min(int(0.04 * SR), cut_sample) # 40ms micro fade-out
+                if fade_n > 0:
+                    clip[-fade_n:] *= np.linspace(1, 0, fade_n)[:, None]
+
+    clip[-int(.05 * SR):] *= np.linspace(1, 0, int(.05 * SR))[:, None]
+    put(fxbus, clip, start_pos)
+    print(f'{name:11s} {mode:5s} anchored {t:6.2f}s  starts {start_pos:6.2f}s  gain {g:.1f} dB')
 # the effects share the voice's room, lightly
 fx_room = fxbus.copy()
 for d_ms, a in ((9, .1), (17, .07), (26, .05)):
